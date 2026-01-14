@@ -1,0 +1,26 @@
+# JDBC Ingestion Framework - Requirements
+# These are automatically available in Databricks Runtime
+
+# Core dependencies (included in Databricks Runtime)
+pyspark>=3.3.0
+delta-spark>=2.3.0
+
+# Optional dependencies for advanced features
+# Uncomment if needed:
+
+# For enhanced logging
+# loguru>=0.7.0
+
+# For data validation
+# great-expectations>=0.15.0
+
+# For notifications
+# slack-sdk>=3.19.0
+# requests>=2.28.0
+
+# JDBC Drivers (install separately as cluster libraries)
+# MySQL Connector/J: https://dev.mysql.com/downloads/connector/j/
+# PostgreSQL JDBC: https://jdbc.postgresql.org/download.html
+# Oracle JDBC: https://www.oracle.com/database/technologies/appdev/jdbc-downloads.html
+# SQL Server JDBC: https://docs.microsoft.com/en-us/sql/connect/jdbc/download-microsoft-jdbc-driver-for-sql-server
+# IBM DB2 JDBC: https://www.ibm.com/support/pages/db2-jdbc-driver-versions-and-downloads

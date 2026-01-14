@@ -1,0 +1,149 @@
+{
+  "name": "JDBC Ingestion Framework - All Tables",
+  "description": "Scheduled ingestion of all enabled JDBC tables",
+  "email_notifications": {
+    "on_start": [],
+    "on_success": [],
+    "on_failure": ["data-engineering@company.com"],
+    "no_alert_for_skipped_runs": false
+  },
+  "webhook_notifications": {},
+  "timeout_seconds": 0,
+  "max_concurrent_runs": 1,
+  "tasks": [
+    {
+      "task_key": "setup_and_validate",
+      "description": "Validate connections and configuration",
+      "notebook_task": {
+        "notebook_path": "/Workspace/jdbc_ingestion/notebooks/00_setup_validation",
+        "source": "WORKSPACE"
+      },
+      "existing_cluster_id": "REPLACE_WITH_CLUSTER_ID",
+      "timeout_seconds": 600,
+      "email_notifications": {}
+    },
+    {
+      "task_key": "ingest_high_priority",
+      "description": "Ingest high-priority tables (small, frequent updates)",
+      "depends_on": [
+        {
+          "task_key": "setup_and_validate"
+        }
+      ],
+      "notebook_task": {
+        "notebook_path": "/Workspace/jdbc_ingestion/notebooks/01_ingest_high_priority",
+        "base_parameters": {
+          "max_workers": "4",
+          "priority": "high"
+        },
+        "source": "WORKSPACE"
+      },
+      "existing_cluster_id": "REPLACE_WITH_CLUSTER_ID",
+      "timeout_seconds": 3600,
+      "email_notifications": {}
+    },
+    {
+      "task_key": "ingest_standard_tables",
+      "description": "Ingest standard tables in parallel",
+      "depends_on": [
+        {
+          "task_key": "ingest_high_priority"
+        }
+      ],
+      "notebook_task": {
+        "notebook_path": "/Workspace/jdbc_ingestion/notebooks/02_ingest_standard",
+        "base_parameters": {
+          "max_workers": "8",
+          "priority": "standard"
+        },
+        "source": "WORKSPACE"
+      },
+      "new_cluster": {
+        "spark_version": "13.3.x-scala2.12",
+        "spark_conf": {
+          "spark.sql.adaptive.enabled": "true",
+          "spark.sql.adaptive.coalescePartitions.enabled": "true",
+          "spark.databricks.delta.optimizeWrite.enabled": "true",
+          "spark.databricks.delta.autoCompact.enabled": "true"
+        },
+        "aws_attributes": {
+          "first_on_demand": 1,
+          "availability": "SPOT_WITH_FALLBACK",
+          "zone_id": "auto",
+          "spot_bid_price_percent": 100,
+          "ebs_volume_type": "GENERAL_PURPOSE_SSD",
+          "ebs_volume_count": 1,
+          "ebs_volume_size": 100
+        },
+        "node_type_id": "i3.xlarge",
+        "driver_node_type_id": "i3.xlarge",
+        "num_workers": 8,
+        "autoscale": {
+          "min_workers": 4,
+          "max_workers": 12
+        },
+        "cluster_name": "",
+        "spark_env_vars": {},
+        "enable_elastic_disk": false,
+        "data_security_mode": "SINGLE_USER",
+        "runtime_engine": "STANDARD"
+      },
+      "libraries": [
+        {
+          "jar": "dbfs:/FileStore/jars/mysql-connector-java-8.0.33.jar"
+        },
+        {
+          "jar": "dbfs:/FileStore/jars/postgresql-42.6.0.jar"
+        }
+      ],
+      "timeout_seconds": 7200,
+      "email_notifications": {}
+    },
+    {
+      "task_key": "optimize_tables",
+      "description": "Optimize Delta tables after ingestion",
+      "depends_on": [
+        {
+          "task_key": "ingest_standard_tables"
+        }
+      ],
+      "notebook_task": {
+        "notebook_path": "/Workspace/jdbc_ingestion/notebooks/03_optimize_tables",
+        "source": "WORKSPACE"
+      },
+      "existing_cluster_id": "REPLACE_WITH_CLUSTER_ID",
+      "timeout_seconds": 1800,
+      "email_notifications": {}
+    },
+    {
+      "task_key": "generate_metrics_report",
+      "description": "Generate ingestion metrics and send notifications",
+      "depends_on": [
+        {
+          "task_key": "optimize_tables"
+        }
+      ],
+      "notebook_task": {
+        "notebook_path": "/Workspace/jdbc_ingestion/notebooks/04_metrics_report",
+        "base_parameters": {
+          "report_hours": "24",
+          "send_notifications": "true"
+        },
+        "source": "WORKSPACE"
+      },
+      "existing_cluster_id": "REPLACE_WITH_CLUSTER_ID",
+      "timeout_seconds": 600,
+      "email_notifications": {}
+    }
+  ],
+  "schedule": {
+    "quartz_cron_expression": "0 0 */6 * * ?",
+    "timezone_id": "UTC",
+    "pause_status": "UNPAUSED"
+  },
+  "format": "MULTI_TASK",
+  "queue": {
+    "enabled": false
+  },
+  "parameters": []
+}
